@@ -2,14 +2,14 @@ import sys
 import os
 import re
 import json
+import requests
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin
 
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, project_root)
 
-import requests
-from bs4 import BeautifulSoup
-from urllib.parse import urljoin
-from DataBase.UpdateDB import db, Movies, app
+from DataBase.UpdateDB import db, Content, app
 
 BASE_URL = 'https://baskino.my'
 HEADERS = {
@@ -19,46 +19,42 @@ HEADERS = {
 
 def parse_and_update_movies():
     print("ЗАПУСК ПАРСЕРА ФИЛЬМОВ")
-    
     with app.app_context():
-        Movies.__table__.drop(db.engine, checkfirst=True)
         db.create_all()
-        print("[!] Таблица movies удалена и создана заново.")
-        
+
     added_count = 0
     page = 1
-    
+
     while page <= 800:
         url = f'{BASE_URL}/filmy/page/{page}/' if page > 1 else f'{BASE_URL}/filmy/'
-        
         try:
             resp = requests.get(url, headers=HEADERS, timeout=15)
             soup = BeautifulSoup(resp.text, 'html.parser')
             posts = soup.find_all('div', class_='shortpost')
-            
-            if not posts: 
+
+            if not posts:
                 print(f"Страница {page}: постов не найдено. Завершение.")
                 break
-            
+
             for post in posts:
                 title_tag = post.find('div', class_='posttitle').find('a')
                 link = title_tag['href'] if title_tag else None
                 if not link: continue
-                
+
                 name_raw = title_tag.get_text(strip=True)
                 name = re.sub(r'\s*\(\d{4}\)\s*$', '', name_raw).strip()
-                
+
                 year_match = re.search(r'\((\d{4})\)', name_raw)
-                year = int(year_match.group(1)) if year_match else None
-                
+                year = int(year_match.group(1)) if year_match else 0
+
                 rating_li = post.find('li', class_='current-rating')
-                rating = None
+                rating = '0'
                 if rating_li:
                     w = re.search(r'width:(\d+)%', rating_li.get('style', ''))
                     if w: rating = str(int(w.group(1)) / 10)
-                
+
                 img_tag = post.find('img')
-                poster = None
+                poster = ''
                 if img_tag:
                     src = img_tag.get('data-src', '') or img_tag.get('src', '')
                     if src and 'base64' not in src and len(src) > 20:
@@ -66,47 +62,49 @@ def parse_and_update_movies():
 
                 page_url = urljoin(BASE_URL, link)
 
-                existing = Movies.query.filter_by(name=name).first()
-                if not existing and name and year and poster and rating and page_url:
-                    new_movie = Movies(
-                        name=name, year=year, rating=rating, poster=poster, 
+                existing = Content.query.filter_by(name=name, content_type='movie').first()
+                if not existing and name and year and poster and page_url:
+                    new_item = Content(
+                        content_type='movie',
+                        name=name, year=year, rating=rating, poster=poster,
                         page_url=page_url, genres='', countries='', directors='',
                         actors='', time='', description=''
                     )
-                    db.session.add(new_movie)
+                    db.session.add(new_item)
                     added_count += 1
-                    print(f"[+] Фильм: {name} ({year})")
-            
+                    print(f"Фильм: {name} ({year})")
+
             page += 1
-            if added_count % 50 == 0: 
+            if added_count % 50 == 0:
                 db.session.commit()
-                print(f"... сохранено {added_count} фильмов")
-                
+                print(f"Сохранено {added_count} фильмов")
+
         except Exception as e:
             print(f"Ошибка на странице {page}: {e}")
+            db.session.rollback()
             break
-            
+
     db.session.commit()
     print(f"Этап 1 завершен. Найдено фильмов: {added_count}")
 
     print("Сбор деталей...")
-    all_movies = Movies.query.all()
+    all_items = Content.query.filter_by(content_type='movie').all()
     updated = 0
-    for movie in all_movies:
-        if all([movie.genres, movie.countries, movie.directors]): continue
-        details = fetch_details(movie.page_url)
+    for item in all_items:
+        if all([item.genres, item.countries, item.directors, item.description]): continue
+        details = fetch_details(item.page_url)
         if details:
-            if not movie.genres and details.get('genres'): 
+            if not item.genres and details.get('genres'):
                 genres_list = [g for g in details['genres'].split(', ') if 'аниме' not in g.lower()]
-                if genres_list: movie.genres = ', '.join(genres_list[:5])
-            if not movie.countries and details.get('countries'): movie.countries = details['countries']
-            if not movie.directors and details.get('directors'): movie.directors = details['directors']
-            if not movie.actors and details.get('actors'): movie.actors = details['actors']
-            if not movie.time and details.get('time'): movie.time = details['time']
-            if not movie.description and details.get('description'): movie.description = details['description']
+                if genres_list: item.genres = ', '.join(genres_list[:5])
+            if not item.countries and details.get('countries'): item.countries = details['countries']
+            if not item.directors and details.get('directors'): item.directors = details['directors']
+            if not item.actors and details.get('actors'): item.actors = details['actors']
+            if not item.time and details.get('time'): item.time = details['time']
+            if not item.description and details.get('description'): item.description = details['description']
             updated += 1
             if updated % 20 == 0: db.session.commit()
-            
+
     db.session.commit()
     print(f"Готово. Обновлено: {updated}")
 
@@ -115,7 +113,7 @@ def fetch_details(url):
         resp = requests.get(url, headers=HEADERS, timeout=15)
         soup = BeautifulSoup(resp.text, 'html.parser')
         data = {}
-        
+
         json_ld = soup.find('script', type='application/ld+json')
         if json_ld:
             try:
@@ -141,7 +139,7 @@ def fetch_details(url):
             if len(cells) >= 2:
                 label = cells[0].get_text(strip=True)
                 value_cell = cells[1]
-                
+
                 if 'Жанр' in label and not data.get('genres'):
                     links = value_cell.find_all('a')
                     clean_g = [l.get_text(strip=True) for l in links if l.get_text(strip=True) not in ['Фильмы', 'Сериалы']]

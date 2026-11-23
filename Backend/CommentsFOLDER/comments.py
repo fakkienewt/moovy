@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity
-from DataBase.UpdateDB import db, Users, Movies, TvSeries, Anime
+from DataBase.UpdateDB import db, Users, Content
 import json
 import time
 
@@ -42,6 +42,7 @@ def get_user_comments(user_id):
         return jsonify({}), 200
         
     user = db.session.get(Users, user_id)
+    
     if not user or not user.comments:
         return jsonify([]), 200
 
@@ -54,16 +55,9 @@ def get_user_comments(user_id):
     if isinstance(all_comments, dict):
         for content_key, comments_list in all_comments.items():
             try:
-                type_key, id_str = content_key.split(':')
-                item_id = int(id_str)
-                
-                model = Movies
-                if type_key == 'tv-series':
-                    model = TvSeries
-                elif type_key == 'anime':
-                    model = Anime
-                
-                content = db.session.get(model, item_id)
+                parts = content_key.split(':')
+                item_id = int(parts[-1])
+                content = db.session.get(Content, item_id)
                 movie_name = content.name if content else 'Фильм удален'
                 movie_year = content.year if content else ''
             except Exception:

@@ -25,10 +25,8 @@ from Account.Routes.user_lists import user_list_blueprint
 from Account.Routes.profile_all import profile_all_blueprint
 from Account.Routes.filter import filter_blueprint
 from Account.Routes.pagination import pagination_blueprint
-from MEDIA.Routes.movie import movies_blueprint
-from MEDIA.Routes.tv_series import tv_series_blueprint
-from MEDIA.Routes.anime import anime_blueprint
 from MEDIA.Routes.player import player_blueprint
+from Account.Routes.content import content_blueprint
 
 app.register_blueprint(authorization_blueprint)
 app.register_blueprint(login_blueprint)
@@ -43,11 +41,9 @@ app.register_blueprint(user_list_blueprint)
 app.register_blueprint(profile_all_blueprint)
 app.register_blueprint(filter_blueprint)
 app.register_blueprint(pagination_blueprint)
-app.register_blueprint(movies_blueprint)
-app.register_blueprint(tv_series_blueprint)
-app.register_blueprint(anime_blueprint)
 app.register_blueprint(player_blueprint)
 app.register_blueprint(comments_blueprint)
+app.register_blueprint(content_blueprint)
 
 @app.errorhandler(429)
 def ratelimit_handler(e):

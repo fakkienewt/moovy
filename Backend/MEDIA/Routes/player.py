@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
-from DataBase.UpdateDB import db, Movies, TvSeries, Anime
+from DataBase.UpdateDB import db, Content
 
 player_blueprint = Blueprint('player', __name__, url_prefix='/api')
 
@@ -20,26 +20,9 @@ HEADERS_KINOBAR = {
     'Origin': 'https://tv.kinobar.im'
 }
 
-
 @player_blueprint.route('/get-iframe/<int:content_id>', methods=['GET'])
 def get_iframe(content_id):
-    source = request.args.get('source', 'movies')
-    content_item = None
-
-    if source == 'tv-series':
-        content_item = db.session.get(TvSeries, content_id)
-    elif source == 'anime':
-        content_item = db.session.get(Anime, content_id)
-    else:
-        content_item = db.session.get(Movies, content_id)
-
-    if not content_item:
-        if source == 'tv-series':
-            content_item = db.session.get(Movies, content_id) or db.session.get(Anime, content_id)
-        elif source == 'anime':
-            content_item = db.session.get(Movies, content_id) or db.session.get(TvSeries, content_id)
-        else:
-            content_item = db.session.get(TvSeries, content_id) or db.session.get(Anime, content_id)
+    content_item = db.session.get(Content, content_id)
 
     if not content_item or not content_item.page_url:
         return jsonify({'error': f'Content {content_id} not found'}), 404
@@ -55,10 +38,7 @@ def get_iframe(content_id):
             for iframe in panels.find_all('iframe'):
                 src = iframe.get('src') or iframe.get('data-src')
                 if src and 'youtube' not in src.lower():
-                    if src.startswith('//'):
-                        src = 'https:' + src
-                    elif src.startswith('/'):
-                        src = urljoin(content_item.page_url, src)
+                    src = 'https:' + src if src.startswith('//') else (urljoin(content_item.page_url, src) if src.startswith('/') else src)
                     players.append(src)
 
         if not players:
@@ -68,27 +48,20 @@ def get_iframe(content_id):
                 if iframe:
                     src = iframe.get('src') or iframe.get('data-src')
                     if src and 'youtube' not in src.lower() and 'fotpro' not in src.lower():
-                        if src.startswith('//'):
-                            src = 'https:' + src
-                        elif src.startswith('/'):
-                            src = urljoin(content_item.page_url, src)
+                        src = 'https:' + src if src.startswith('//') else (urljoin(content_item.page_url, src) if src.startswith('/') else src)
                         players.append(src)
-
+            
             if not players:
                 udvb = soup.find('div', class_='udvb-container')
-                if udvb:
-                    iframe = udvb.find('iframe')
-                    if iframe:
-                        src = iframe.get('src')
-                        if src and 'fotpro' not in src.lower():
-                            players.append(src)
+                if udvb and (iframe := udvb.find('iframe')) and (src := iframe.get('src')) and 'fotpro' not in src.lower():
+                    players.append(src)
 
         if players:
             return jsonify({
                 'players': players,
                 'primary_player': players[0],
                 'content_name': content_item.name,
-                'source': source
+                'type': content_item.content_type
             })
         return jsonify({'error': 'No valid players found on page'}), 404
 

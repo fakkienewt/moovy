@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { forkJoin, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { ServiceGetData } from '../../Services/service-get-data';
 import { ContentModel } from '../../Models/ContentModel';
@@ -21,7 +21,8 @@ import { CommentModel } from '../../Models/CommentModel';
 export class ContentPage implements OnInit, OnDestroy {
   content: ContentModel | null = null;
   similar_movies: ContentModel[] = [];
-  is_loading_similar = true;
+  is_loading_content = true;
+  is_loading_similar = false;
   skeleton_similar_items = Array.from({ length: 4 }, (_, i) => i);
 
   is_watching_now = false;
@@ -37,8 +38,6 @@ export class ContentPage implements OnInit, OnDestroy {
   private navigation_subscription!: Subscription;
   private notice_timers = new Map<number, any>();
   private notice_id_counter = 0;
-  private cache_loaded = false;
-  private all_content_cache: ContentModel[] = [];
 
   private pending_notice: { title: string; text: string } | null = null;
 
@@ -66,6 +65,18 @@ export class ContentPage implements OnInit, OnDestroy {
     private service_state: ServiceState
   ) { }
 
+  get NotFoundTitle(): string {
+    let url_parts = this.router.url.split('/');
+    let type = url_parts[2];
+    if (type === 'tv-series') {
+      return 'Сериал не найден';
+    }
+    if (type === 'anime') {
+      return 'Аниме не найдено';
+    }
+    return 'Фильм не найден';
+  }
+
   OnPlayerLoad(): void {
     let iframe = document.querySelector('.content-player-iframe');
     if (iframe) {
@@ -83,22 +94,7 @@ export class ContentPage implements OnInit, OnDestroy {
       this.HandleRoute();
     });
 
-    forkJoin({
-      movies: this.service_get_data.GetMovies(),
-      series: this.service_get_data.GetTVSeries(),
-      anime: this.service_get_data.GetAnime()
-    }).subscribe({
-      next: (data: any) => {
-        this.all_content_cache = [
-          ...(data.movies || []),
-          ...(data.series || []),
-          ...(data.anime || [])
-        ];
-        this.cache_loaded = true;
-        this.HandleRoute();
-      },
-      error: (error: any) => console.error('Ошибка загрузки кэша:', error)
-    });
+    this.HandleRoute();
   }
 
   ngOnDestroy(): void {
@@ -110,10 +106,6 @@ export class ContentPage implements OnInit, OnDestroy {
   }
 
   private HandleRoute(): void {
-    if (!this.cache_loaded) {
-      return;
-    }
-
     let url_parts = this.router.url.split('/');
     if (url_parts[1] === 'content' && url_parts[3]) {
       let type = url_parts[2];
@@ -143,6 +135,13 @@ export class ContentPage implements OnInit, OnDestroy {
     this.notices = [];
     this.pending_notice = null;
 
+    this.content = null;
+    this.similar_movies = [];
+    this.player_url = null;
+    this.safe_player_url = null;
+    this.is_player_loading = true;
+    this.is_loading_content = true;
+
     let wanted_type: 'movie' | 'tv-series' | 'anime' = 'movie';
 
     if (type_from_route === 'tv-series') {
@@ -151,74 +150,75 @@ export class ContentPage implements OnInit, OnDestroy {
       wanted_type = 'anime';
     }
 
-    let found_item = this.all_content_cache.find(
-      item => item.id === content_id && item.type === wanted_type
-    );
+    this.service_get_data.GetContentById(content_id).subscribe({
+      next: (data: any) => {
+        this.is_loading_content = false;
 
-    if (!found_item) {
-      console.error(`Контент ${wanted_type} с ID ${content_id} не найден`);
-      this.content = null;
-      this.similar_movies = [];
-      this.is_loading_similar = false;
-      this.player_url = null;
-      this.safe_player_url = null;
-      return;
-    }
+        if (!data || !data.id) {
+          this.content = null;
+          this.similar_movies = [];
+          this.is_player_loading = false;
+          return;
+        }
 
-    this.content = { ...found_item };
+        let c: ContentModel = { ...data, type: data.type || wanted_type };
 
-    if (!this.content.directors?.trim()) {
-      this.content.directors = 'Неизвестно';
-    }
-    if (!this.content.actors?.trim()) {
-      this.content.actors = 'Неизвестно';
-    }
-    if (!this.content.countries?.trim()) {
-      this.content.countries = 'Неизвестно';
-    }
-    if (!this.content.genres?.trim()) {
-      this.content.genres = 'Неизвестно';
-    }
-    if (!this.content.year) {
-      this.content.year = 0;
-    }
+        if (!c.directors?.trim()) {
+          c.directors = 'Неизвестно';
+        }
+        if (!c.actors?.trim()) {
+          c.actors = 'Неизвестно';
+        }
+        if (!c.countries?.trim()) {
+          c.countries = 'Неизвестно';
+        }
+        if (!c.genres?.trim()) {
+          c.genres = 'Неизвестно';
+        }
+        if (!c.year) {
+          c.year = 0;
+        }
 
-    let api_source = 'movies';
-    if (wanted_type === 'tv-series') {
-      api_source = 'tv-series';
-    } else if (wanted_type === 'anime') {
-      api_source = 'anime';
-    }
+        this.content = c;
 
-    this.LoadPlayer(content_id, api_source);
-    this.is_loading_similar = true;
-    this.FindSimilarMovies(this.content, this.all_content_cache);
+        this.similar_movies = (data.similar || []).map((s: any) => ({ ...s, type: c.type }));
 
-    this.is_watching_now = false;
-    this.is_later = false;
-    this.is_watched = false;
+        this.LoadPlayer(content_id);
 
-    let user = this.service_state.GetCurrentUserData();
-    let item_key = this.BuildKey(this.content.type, this.content.id);
+        this.is_watching_now = false;
+        this.is_later = false;
+        this.is_watched = false;
 
-    this.LoadComments(item_key);
-    this.comment_text = '';
-    this.editing_comment_id = null;
-    this.delete_comment_id = null;
-    this.CancelReply();
-    this.current_user_id = user ? user.id : null;
+        let user = this.service_state.GetCurrentUserData();
+        let item_key = this.BuildKey(c.type, content_id);
 
-    if (!user) {
-      return;
-    }
+        this.LoadComments(item_key);
+        this.comment_text = '';
+        this.editing_comment_id = null;
+        this.delete_comment_id = null;
+        this.CancelReply();
+        this.current_user_id = user ? user.id : null;
 
-    this.service_get_data.GetUserMovieLists().subscribe({
-      next: (state: any) => {
-        this.is_watching_now = state.watching_now.includes(item_key);
-        this.is_later = state.watch_later.includes(item_key);
-        this.is_watched = state.watched.includes(item_key);
+        if (!user) {
+          return;
+        }
+
+        this.service_get_data.GetUserMovieLists().subscribe({
+          next: (state: any) => {
+            this.is_watching_now = state.watching_now.includes(item_key);
+            this.is_later = state.watch_later.includes(item_key);
+            this.is_watched = state.watched.includes(item_key);
+          },
+          error: (error: any) => console.error('Не удалось получить состояние юзера:', error)
+        });
       },
-      error: (error: any) => console.error('Не удалось получить состояние юзера:', error)
+      error: (error: any) => {
+        console.error('Ошибка загрузки контента:', error);
+        this.is_loading_content = false;
+        this.content = null;
+        this.similar_movies = [];
+        this.is_player_loading = false;
+      }
     });
   }
 
@@ -229,12 +229,12 @@ export class ContentPage implements OnInit, OnDestroy {
     }
   }
 
-  LoadPlayer(content_id: number, source: string): void {
+  LoadPlayer(content_id: number): void {
     this.is_player_loading = true;
     this.player_url = null;
     this.safe_player_url = null;
 
-    this.service_get_data.GetPlayerLink(content_id, source).subscribe({
+    this.service_get_data.GetPlayerLink(content_id).subscribe({
       next: (response: any) => {
         let url = response?.primary_player ||
           (response?.players && response.players.length > 0 ? response.players[0] : null);
@@ -244,48 +244,16 @@ export class ContentPage implements OnInit, OnDestroy {
         } else {
           this.player_url = null;
           this.safe_player_url = null;
-          this.is_player_loading = true;
+          this.is_player_loading = false;
         }
       },
       error: (error: any) => {
         console.error('Ошибка плеера:', error);
         this.player_url = null;
         this.safe_player_url = null;
-        this.is_player_loading = true;
+        this.is_player_loading = false;
       }
     });
-  }
-
-  FindSimilarMovies(current_movie: ContentModel, all_content: ContentModel[]): void {
-    if (!current_movie.genres || current_movie.genres === 'Неизвестно') {
-      this.similar_movies = [];
-      setTimeout(() => { this.is_loading_similar = false; }, 500);
-      return;
-    }
-
-    let current_genres = current_movie.genres.toLowerCase().split(',').map(genre => genre.trim());
-    let current_type = current_movie.type;
-
-    let scored_movies = all_content
-      .filter(item =>
-        item.id !== current_movie.id &&
-        item.type === current_type &&
-        item.genres &&
-        item.genres !== 'Неизвестно'
-      )
-      .map(movie => {
-        let movie_genres = movie.genres!.toLowerCase().split(',').map(genre => genre.trim());
-        let match_count = movie_genres.filter(genre => current_genres.includes(genre)).length;
-        return { movie: movie, score: match_count };
-      })
-      .filter(item => item.score > 0);
-
-    scored_movies.sort((a, b) => b.score - a.score);
-
-    setTimeout(() => {
-      this.similar_movies = scored_movies.slice(0, 4).map(item => item.movie);
-      this.is_loading_similar = false;
-    }, 500);
   }
 
   SwitchWatchingNow(): void {
@@ -436,7 +404,9 @@ export class ContentPage implements OnInit, OnDestroy {
 
   private findRootId(commentId: string): string {
     let current = this.comments.find(c => c.id === commentId);
-    if (!current) return commentId;
+    if (!current) {
+      return commentId;
+    }
     while (current && current.reply_to_id) {
       const parent = this.comments.find(c => c.id === current!.reply_to_id);
       if (!parent) break;

@@ -149,11 +149,12 @@
     border: none;
     border-radius: 50%;
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 700;
     box-shadow: 0 4px 15px rgba(135, 206, 235, 0.3);
     cursor: pointer;
     overflow: hidden;
     transition: transform 0.3s ease;
+    color: white;
 }
 
 .profile-btn img,

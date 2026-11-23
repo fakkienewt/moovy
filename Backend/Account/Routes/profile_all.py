@@ -1,83 +1,47 @@
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from DataBase.UpdateDB import db, Users, Movies, TvSeries, Anime
+from DataBase.UpdateDB import db, Users, Content
 
 profile_all_blueprint = Blueprint('profile_all', __name__, url_prefix='/api')
 
-def split_list(value):
+def split_list(value: str) -> list:
     if not value:
         return []
-    
-    result = []
-    
-    for item in value.split(','):
-        if item:
-            result.append(item)
-    return result
+    return [item.strip() for item in value.split(',') if item.strip()]
 
-def get_content_details(keys):
-    grouped = {'movies': [], 'tv-series': [], 'anime': []}
-    
+def get_content_details(keys: list) -> list:
+    valid_ids = []
     for key in keys:
-        if ':' not in key:
-            continue
-        
-        parts = key.split(':', 1)
-        type_key = parts[0]
-        id_str = parts[1]
-        
-        if not id_str.isdigit():
-            continue
-        category = type_key
-        
-        if type_key == 'movies':
-            category = 'movies'
-            
-        if category in grouped:
-            grouped[category].append(int(id_str))
-
-    result = []
+        if ':' in key:
+            id_str = key.split(':', 1)[1]
+            if id_str.isdigit():
+                valid_ids.append(int(id_str))
     
-    for category, ids in grouped.items():
-        if not ids:
-            continue
-        if category == 'movies':
-            model = Movies
-        elif category == 'tv-series':
-            model = TvSeries
-        else:
-            model = Anime
-            
-        rows = model.query.filter(model.id.in_(ids)).all()
+    if not valid_ids:
+        return []
         
-        type_name = category
-        if category == 'movies':
-            type_name = 'movie'
-        
-        for row in rows:
-            result.append({
-                'id': row.id, 'name': row.name, 'year': row.year, 
-                'poster': row.poster, 'rating': row.rating, 'type': type_name
-            })
-    return result
-
+    rows = Content.query.filter(Content.id.in_(valid_ids)).all()
+    
+    return [{
+        'id': row.id,
+        'name': row.name,
+        'year': row.year,
+        'poster': row.poster,
+        'rating': row.rating,
+        'type': row.content_type
+    } for row in rows]
 
 @profile_all_blueprint.route('/profile', methods=['GET'])
 @jwt_required()
 def get_profile_data():
     identity_data = get_jwt_identity()
     
-    user_id = None
     try:
         user_id = int(identity_data)
     except (TypeError, ValueError):
-        pass
+        return jsonify({'error': 'Неверный формат идентификатора'}), 400
 
-    user = None
-    
-    if user_id:
-        user = db.session.get(Users, user_id)
-
+    user = db.session.get(Users, user_id)
     if not user:
         return jsonify({'error': 'Пользователь не найден'}), 404
 
@@ -85,20 +49,7 @@ def get_profile_data():
     watch_later = split_list(user.watch_later)
     watched = split_list(user.watched)
     
-    all_keys = []
-    
-    for key in watching_now:
-        if key not in all_keys:
-            all_keys.append(key)
-
-    for key in watch_later:
-        if key not in all_keys:
-            all_keys.append(key)
-
-    for key in watched:
-        if key not in all_keys:
-            all_keys.append(key)
-    
+    all_keys = list(set(watching_now + watch_later + watched))
     content = get_content_details(all_keys)
 
     return jsonify({

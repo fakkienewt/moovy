@@ -1,6 +1,6 @@
 <div class="page-wrap">
     <div class="content-page">
-        @if (!content) {
+        @if (is_loading_content) {
         <div class="skeleton-card-wrapper">
             <div class="skeleton-poster-area"></div>
             <div class="skeleton-info-area">
@@ -32,6 +32,11 @@
                 </div>
                 }
             </div>
+        </div>
+        } @else if (!content) {
+        <div class="not-found-section">
+            <h2 class="not-found-title">{{ NotFoundTitle }}</h2>
+            <button class="btn-back-home" routerLink="/">Вернуться на главную</button>
         </div>
         } @else {
         <div class="content-container">
@@ -108,23 +113,18 @@
                         <div class="player-loader-spinner"></div>
                     </div>
                     }
+                    @if (!is_player_loading && !player_url) {
+                    <div class="player-unavailable">
+                        <h3 class="unavailable-title">Видео недоступно</h3>
+                        <p class="unavailable-sub">К сожалению, для этого контента нет плеера.</p>
+                    </div>
+                    }
                 </div>
             </div>
-            @if (is_loading_similar || (similar_movies && similar_movies.length > 0)) {
+            @if (similar_movies && similar_movies.length > 0) {
             <div class="similar-section">
                 <h3 class="section-title similar-title">Похожее:</h3>
                 <div class="basic-main-content">
-                    @if (is_loading_similar) {
-                    @for (item of skeleton_similar_items; track item) {
-                    <div class="basic-main-poster-card skeleton">
-                        <div class="basic-main-poster skeleton-img"></div>
-                        <div class="basic-main-info">
-                            <div class="skeleton-line title"></div>
-                            <div class="skeleton-line year"></div>
-                        </div>
-                    </div>
-                    }
-                    } @else {
                     @for (movie of similar_movies; track movie.id) {
                     <div class="basic-main-poster-card" (click)="OnSelectContent(movie)">
                         <div class="basic-main-poster">
@@ -139,7 +139,6 @@
                             <div class="basic-main-year">{{ movie.year || 'Неизвестно' }}</div>
                         </div>
                     </div>
-                    }
                     }
                 </div>
             </div>

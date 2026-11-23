@@ -18,6 +18,10 @@ export class ServiceGetData {
 
   constructor(private http: HttpClient) { }
 
+  GetContentById(id: number): Observable<ContentModel> {
+    return this.http.get<ContentModel>(`${this.api_url_base}/content/${id}`);
+  }
+
   GetMovies(): Observable<ContentModel[]> {
     return this.http.get<ContentModel[]>(`${this.api_url_base}/movies`).pipe(
       map(items => items.map(item => ({ ...item, type: 'movie' })))
@@ -68,13 +72,11 @@ export class ServiceGetData {
 
   private CreateHttpParams(values: object): HttpParams {
     let params = new HttpParams();
-
     Object.entries(values).forEach(([key, value]) => {
       if ((typeof value === 'string' && value !== '') || typeof value === 'number') {
         params = params.set(key, String(value));
       }
     });
-
     return params;
   }
 
@@ -91,8 +93,8 @@ export class ServiceGetData {
     this.profile_cache = undefined;
   }
 
-  GetPlayerLink(id: number, source: string = 'movies'): Observable<PlayerResponseModel> {
-    return this.http.get<PlayerResponseModel>(`${this.api_url_base}/get-iframe/${id}?source=${source}`);
+  GetPlayerLink(id: number): Observable<PlayerResponseModel> {
+    return this.http.get<PlayerResponseModel>(`${this.api_url_base}/get-iframe/${id}`);
   }
 
   CreateUserAccount(payload: { username: string; nickname: string; email: string; password: string }) {
@@ -173,7 +175,6 @@ export class ServiceGetData {
   UploadAvatar(file: File) {
     let formData = new FormData();
     formData.append('avatar', file);
-
     return this.http.post<{ message: string; avatar: string; user: any }>(
       `${this.api_url_base}/profile/avatar`, formData
     );
