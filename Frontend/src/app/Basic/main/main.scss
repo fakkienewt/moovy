@@ -384,6 +384,172 @@
     border: 2px solid #b3e0ff;
 }
 
+@media (min-width: 601px) and (max-width: 1024px) {
+    .nav-container {
+        padding: 16px 20px;
+        margin: 15px 0;
+        border-radius: 20px;
+    }
+
+    .nav-tabs {
+        gap: 12px;
+    }
+
+    .nav-tab,
+    .filter-trigger {
+        padding: 9px 18px;
+        font-size: 14px;
+        border-radius: 18px;
+    }
+
+    .filter-panel {
+        margin-top: 15px;
+        padding: 15px;
+        border-radius: 18px;
+    }
+
+    .filter-row-full,
+    .filter-grid {
+        margin-bottom: 12px;
+    }
+
+    .filter-grid {
+        gap: 12px;
+    }
+
+    .filter-grid.input-grid {
+        gap: 12px;
+    }
+
+    .form-select,
+    .form-input {
+        padding: 10px 14px;
+        font-size: 13px;
+        border-radius: 12px;
+    }
+
+    .form-select,
+    .sort-select {
+        background-position: right 12px center;
+        background-size: 14px;
+        padding-right: 36px;
+    }
+
+    .sort-select {
+        min-width: 160px;
+        padding: 9px 14px;
+        font-size: 13px;
+    }
+
+    .filter-buttons {
+        gap: 8px;
+    }
+
+    .btn-secondary,
+    .btn-primary {
+        padding: 9px 20px;
+        font-size: 13px;
+        border-radius: 16px;
+    }
+
+    .suggestions {
+        max-height: 180px;
+    }
+
+    .suggestions li {
+        padding: 7px 12px;
+        font-size: 12px;
+    }
+
+    .content-container {
+        padding: 20px;
+        margin-bottom: 20px;
+        border-radius: 20px;
+        border-width: 2px;
+    }
+
+    .grid-layout {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+        min-height: 300px;
+        padding: 8px 4px;
+    }
+
+    .card {
+        padding: 12px;
+        border-radius: 18px;
+    }
+
+    .card-poster {
+        margin-bottom: 10px;
+        border-radius: 12px;
+    }
+
+    .card-info {
+        margin-top: 10px;
+        min-height: 40px;
+    }
+
+    .card-title {
+        font-size: 13px;
+    }
+
+    .card-year {
+        font-size: 12px;
+    }
+
+    .rating-badge {
+        top: 6px;
+        right: 6px;
+        padding: 2px 6px;
+        font-size: 10px;
+    }
+
+    .skeleton-img {
+        border-radius: 12px;
+    }
+
+    .skeleton-line.title {
+        height: 16px;
+    }
+
+    .skeleton-line.year {
+        width: 100px;
+        height: 14px;
+    }
+
+    .sort-bar {
+        margin-bottom: 15px;
+    }
+
+    .empty-state {
+        padding: 60px 20px;
+        font-size: 16px;
+    }
+
+    .pagination {
+        gap: 10px;
+        margin-top: 18px;
+        padding-top: 18px;
+    }
+
+    .pagination button,
+    .pagination span {
+        padding: 7px 16px;
+        font-size: 12px;
+    }
+
+    .pagination span {
+        padding: 5px 12px;
+    }
+
+    .skeleton-sort {
+        width: 160px;
+        height: 34px;
+        border-radius: 34px;
+    }
+}
+
 @media (max-width: 600px) {
     .nav-container {
         padding: 12px;

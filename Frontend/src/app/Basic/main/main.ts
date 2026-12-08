@@ -1,12 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ServiceGetData } from '../../Services/service-get-data';
 import { ContentModel } from '../../Models/ContentModel';
 import { NewItems } from '../new-items/new-items';
-import { ServicePaginationState } from '../../Services/service-pagination-state';
 import { ContentQueryModel } from '../../Models/ContentQueryModel';
 import { FilterOptionsModel } from '../../Models/FilterOptionsModel';
 import { ContentResponseModel } from '../../Models/ContentResponseModel';
@@ -49,71 +48,75 @@ export class Main implements OnInit, OnDestroy {
   private options_request_id = 0;
   private director_suggestions_sub?: Subscription;
   private actor_suggestions_sub?: Subscription;
+  private query_sub?: Subscription;
 
   constructor(
     private service_content: ServiceGetData,
     private router: Router,
-    private pagination_state_service: ServicePaginationState
+    private route: ActivatedRoute
   ) { }
 
   ngOnInit(): void {
-    const saved_state = this.pagination_state_service.loadState();
-    const tab = saved_state?.activeTab;
+    this.query_sub = this.route.queryParams.subscribe(params => {
+      this.active_tab = params['tab'] === 'tvSeries' ? 'tvSeries' : 'movie';
+      this.is_filter_open = params['filter'] === 'true';
+      this.sort_type = params['sort'] || 'default';
+      this.filter_type = params['type'] || '';
+      this.selected_genre = params['genre'] || '';
+      this.selected_year = params['year'] || '';
+      this.selected_country = params['country'] || '';
+      this.director_search = params['director'] || '';
+      this.actor_search = params['actor'] || '';
+      this.current_page = params['page'] ? +params['page'] : 1;
 
-    this.active_tab = (tab === 'movie' || tab === 'tvSeries' || tab === 'anime') ? tab : 'movie';
+      this.LoadItems();
 
-    if (saved_state?.currentPage && saved_state.currentPage > 0) {
-      this.current_page = saved_state.currentPage;
-    }
-    if (typeof saved_state?.isFilterOpen === 'boolean') {
-      this.is_filter_open = saved_state.isFilterOpen;
-    }
-    if (saved_state?.sortType) {
-      this.sort_type = saved_state.sortType;
-    }
-    if (saved_state?.filterType) {
-      this.filter_type = saved_state.filterType;
-    }
-    if (saved_state?.selectedGenre) {
-      this.selected_genre = saved_state.selectedGenre;
-    }
-    if (saved_state?.selectedYear) {
-      this.selected_year = saved_state.selectedYear;
-    }
-    if (saved_state?.selectedCountry) {
-      this.selected_country = saved_state.selectedCountry;
-    }
-    if (saved_state?.directorSearch) {
-      this.director_search = saved_state.directorSearch;
-    }
-    if (saved_state?.actorSearch) {
-      this.actor_search = saved_state.actorSearch;
-    }
-
-    this.LoadItems();
-
-    if (this.is_filter_open) {
-      this.LoadFilterOptions();
-    }
+      if (this.is_filter_open) {
+        this.LoadFilterOptions();
+      }
+    });
   }
 
   ngOnDestroy(): void {
     this.director_suggestions_sub?.unsubscribe();
     this.actor_suggestions_sub?.unsubscribe();
+    this.query_sub?.unsubscribe();
   }
 
-  private SavePageState(): void {
-    this.pagination_state_service.saveState({
-      activeTab: this.active_tab,
-      currentPage: this.current_page,
-      isFilterOpen: this.is_filter_open,
-      sortType: this.sort_type,
-      filterType: this.filter_type,
-      selectedGenre: this.selected_genre,
-      selectedYear: this.selected_year,
-      selectedCountry: this.selected_country,
-      directorSearch: this.director_search,
-      actorSearch: this.actor_search
+  private UpdateUrl(): void {
+    const queryParams: any = {
+      tab: this.active_tab,
+      page: this.current_page,
+    };
+    if (this.is_filter_open) {
+      queryParams.filter = 'true';
+      if (this.sort_type !== 'default') {
+        queryParams.sort = this.sort_type;
+      }
+      if (this.filter_type) {
+        queryParams.type = this.filter_type;
+      }
+      if (this.selected_genre) {
+        queryParams.genre = this.selected_genre;
+      }
+      if (this.selected_year) {
+        queryParams.year = this.selected_year;
+      }
+      if (this.selected_country) {
+        queryParams.country = this.selected_country;
+      }
+      if (this.director_search) {
+        queryParams.director = this.director_search;
+      }
+      if (this.actor_search) {
+        queryParams.actor = this.actor_search;
+      }
+    }
+
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: queryParams,
+      replaceUrl: true
     });
   }
 
@@ -129,13 +132,11 @@ export class Main implements OnInit, OnDestroy {
     this.active_tab = tab_name;
     this.is_filter_open = false;
     this.current_page = 1;
-    this.LoadItems();
-    this.SavePageState();
+    this.UpdateUrl();
   }
 
   SwitchFilter(): void {
     this.is_filter_open = !this.is_filter_open;
-
     if (this.is_filter_open) {
       this.filter_type = '';
       this.sort_type = 'default';
@@ -144,12 +145,10 @@ export class Main implements OnInit, OnDestroy {
       this.director_search = '';
       this.actor_search = '';
       this.current_page = 1;
-      this.UpdateFilterOptions();
-      this.ApplyFilters();
+      this.UpdateUrl();
     } else {
       this.current_page = 1;
-      this.LoadItems();
-      this.SavePageState();
+      this.UpdateUrl();
     }
   }
 
@@ -157,10 +156,6 @@ export class Main implements OnInit, OnDestroy {
     if (this.active_tab === 'tvSeries') {
       return 'tv-series';
     }
-    if (this.active_tab === 'anime') {
-      return 'anime';
-    }
-
     return 'movie';
   }
 
@@ -186,16 +181,18 @@ export class Main implements OnInit, OnDestroy {
 
     this.service_content.GetPaginatedContent(query_params).subscribe({
       next: (response: ContentResponseModel) => {
-        if (current_request_id !== this.items_request_id) return;
-
+        if (current_request_id !== this.items_request_id) {
+          return;
+        }
         this.paginated_list = response.items || [];
         this.current_page = response.currentPage || 1;
         this.total_pages = Math.max(1, response.totalPages || 1);
         this.is_loading = false;
-        this.SavePageState();
       },
       error: (error: any) => {
-        if (current_request_id !== this.items_request_id) return;
+        if (current_request_id !== this.items_request_id) {
+          return;
+        }
         console.error(error);
         this.paginated_list = [];
         this.total_pages = 1;
@@ -213,29 +210,23 @@ export class Main implements OnInit, OnDestroy {
         if (current_request_id !== this.options_request_id) {
           return;
         }
-
-        this.genres = options.genres || [];
+        this.genres = (options.genres || []).map(g => g.trim().charAt(0).toUpperCase() + g.trim().slice(1).toLowerCase());
         this.years = options.years || [];
-        this.countries = options.countries || [];
+        this.countries = (options.countries || []).map(c => c.trim().charAt(0).toUpperCase() + c.trim().slice(1).toLowerCase());
 
         let is_changed = false;
-
         if (this.selected_genre && !this.genres.includes(this.selected_genre)) {
-          this.selected_genre = '';
-          is_changed = true;
+          this.selected_genre = ''; is_changed = true;
         }
         if (this.selected_year && !this.years.includes(this.selected_year)) {
-          this.selected_year = '';
-          is_changed = true;
+          this.selected_year = ''; is_changed = true;
         }
         if (this.selected_country && !this.countries.includes(this.selected_country)) {
-          this.selected_country = '';
-          is_changed = true;
+          this.selected_country = ''; is_changed = true;
         }
 
         if (is_changed) {
           this.current_page = 1;
-          this.LoadItems();
         }
       },
       error: (error: any) => console.error(error)
@@ -260,10 +251,7 @@ export class Main implements OnInit, OnDestroy {
       .GetSuggestions('director', input_value, this.filter_type, 5)
       .subscribe({
         next: (suggestions: string[]) => this.filtered_director_suggestions = suggestions,
-        error: (error: any) => {
-          console.error(error);
-          this.filtered_director_suggestions = [];
-        }
+        error: () => this.filtered_director_suggestions = []
       });
   }
 
@@ -280,10 +268,7 @@ export class Main implements OnInit, OnDestroy {
       .GetSuggestions('actor', input_value, this.filter_type, 5)
       .subscribe({
         next: (suggestions: string[]) => this.filtered_actor_suggestions = suggestions,
-        error: (error: any) => {
-          console.error(error);
-          this.filtered_actor_suggestions = [];
-        }
+        error: () => this.filtered_actor_suggestions = []
       });
   }
 
@@ -295,8 +280,6 @@ export class Main implements OnInit, OnDestroy {
       this.actor_search = value;
       this.filtered_actor_suggestions = [];
     }
-
-    this.ApplyFilters();
   }
 
   CloseDropdowns(): void {
@@ -305,14 +288,10 @@ export class Main implements OnInit, OnDestroy {
     this.filtered_actor_suggestions = [];
   }
 
-  ApplyFilters(preserve_page = false): void {
+  ApplyFilters(): void {
     this.CloseDropdowns();
-
-    if (!preserve_page) {
-      this.current_page = 1;
-    }
-
-    this.LoadItems();
+    this.current_page = 1;
+    this.UpdateUrl();
   }
 
   ResetFilters(): void {
@@ -326,15 +305,11 @@ export class Main implements OnInit, OnDestroy {
     this.filtered_director_suggestions = [];
     this.filtered_actor_suggestions = [];
     this.current_page = 1;
-    this.UpdateFilterOptions();
-    this.LoadItems();
+    this.UpdateUrl();
   }
 
   OnSelectItem(item: ContentModel): void {
-    this.is_filter_open = false;
-    this.SavePageState();
     let content_type = item.type || 'movie';
-
     if (item?.id) {
       this.router.navigate(['/content', content_type, item.id]);
     }
@@ -343,7 +318,7 @@ export class Main implements OnInit, OnDestroy {
   NextPage(): void {
     if (this.current_page < this.total_pages) {
       this.current_page++;
-      this.LoadItems();
+      this.UpdateUrl();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
@@ -351,7 +326,7 @@ export class Main implements OnInit, OnDestroy {
   BackPage(): void {
     if (this.current_page > 1) {
       this.current_page--;
-      this.LoadItems();
+      this.UpdateUrl();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
@@ -362,9 +337,6 @@ export class Main implements OnInit, OnDestroy {
     }
     if (this.active_tab === 'tvSeries') {
       return 'Упс! Сериалы еще не добавлены';
-    }
-    if (this.active_tab === 'anime') {
-      return 'Хмм... Аниме пока пусто';
     }
     return 'Ничего не найдено';
   }

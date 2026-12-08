@@ -19,6 +19,7 @@ class Content(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     content_type = db.Column(db.String(50), nullable=False, index=True) 
     name = db.Column(db.String(255), nullable=False)
+    original_name = db.Column(db.String(255), nullable=True)
     year = db.Column(db.Integer, nullable=False)
     genres = db.Column(db.Text, nullable=False)
     countries = db.Column(db.Text, nullable=False)
@@ -29,6 +30,8 @@ class Content(db.Model):
     poster = db.Column(db.String(500), nullable=False)
     rating = db.Column(db.String(10), nullable=False)
     page_url = db.Column(db.String(500), nullable=False)
+    source_url = db.Column(db.String(500), nullable=True, index=True)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
 
 class Users(db.Model):
     __tablename__ = 'users'

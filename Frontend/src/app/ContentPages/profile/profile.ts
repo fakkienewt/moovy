@@ -41,9 +41,9 @@ export class Profile implements OnInit {
   is_saving_password = false;
 
   current_page = 1;
-  items_per_page = 8;
+  items_per_page = 16;
   total_pages = 1;
-  skeleton_items = Array.from({ length: 8 }, (_, i) => i);
+  skeleton_items = Array.from({ length: 16 }, (_, i) => i);
 
   state: { watched: string[]; watching_now: string[]; watch_later: string[] } = {
     watched: [], watching_now: [], watch_later: []

@@ -22,24 +22,6 @@ export class ServiceGetData {
     return this.http.get<ContentModel>(`${this.api_url_base}/content/${id}`);
   }
 
-  GetMovies(): Observable<ContentModel[]> {
-    return this.http.get<ContentModel[]>(`${this.api_url_base}/movies`).pipe(
-      map(items => items.map(item => ({ ...item, type: 'movie' })))
-    );
-  }
-
-  GetTVSeries(): Observable<ContentModel[]> {
-    return this.http.get<ContentModel[]>(`${this.api_url_base}/tv-series`).pipe(
-      map(items => items.map(item => ({ ...item, type: 'tv-series' })))
-    );
-  }
-
-  GetAnime(): Observable<ContentModel[]> {
-    return this.http.get<ContentModel[]>(`${this.api_url_base}/anime`).pipe(
-      map(items => items.map(item => ({ ...item, type: 'anime' })))
-    );
-  }
-
   GetPaginatedContent(params: ContentQueryModel = {}): Observable<ContentResponseModel> {
     return this.http.get<ContentResponseModel>(
       `${this.api_url_base}/content`,

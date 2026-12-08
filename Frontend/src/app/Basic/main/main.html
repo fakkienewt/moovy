@@ -7,8 +7,6 @@
                     (click)="SetActiveTab('movie')">Фильмы</div>
                 <div class="nav-tab" [class.active]="active_tab === 'tvSeries' && !is_filter_open"
                     (click)="SetActiveTab('tvSeries')">Сериалы</div>
-                <div class="nav-tab" [class.active]="active_tab === 'anime' && !is_filter_open"
-                    (click)="SetActiveTab('anime')">Аниме</div>
             </div>
             <div class="nav-actions">
                 <div class="nav-tab filter-trigger" [class.active]="is_filter_open" (click)="SwitchFilter()">
@@ -24,7 +22,6 @@
                     <option value="">Все типы</option>
                     <option value="movie">Фильмы</option>
                     <option value="tv-series">Сериалы</option>
-                    <option value="anime">Аниме</option>
                 </select>
             </div>
             <div class="filter-grid">
@@ -152,7 +149,6 @@
         </div>
         }
         }
-
         @if (total_pages > 1 && !is_loading) {
         <div class="pagination">
             <button (click)="BackPage()" [disabled]="current_page === 1">Назад</button>

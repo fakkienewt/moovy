@@ -31,6 +31,8 @@ export class ContentPage implements OnInit, OnDestroy {
 
   notices: NoticeModel[] = [];
 
+  players: { name: string; url: string }[] = [];
+  selected_player_index = 0;
   player_url: string | null = null;
   safe_player_url: SafeResourceUrl | null = null;
   is_player_loading = true;
@@ -66,25 +68,16 @@ export class ContentPage implements OnInit, OnDestroy {
   ) { }
 
   get NotFoundTitle(): string {
-    let url_parts = this.router.url.split('/');
-    let type = url_parts[2];
+    const url_parts = this.router.url.split('/');
+    const type = url_parts[2];
     if (type === 'tv-series') {
       return 'Сериал не найден';
-    }
-    if (type === 'anime') {
-      return 'Аниме не найдено';
     }
     return 'Фильм не найден';
   }
 
   OnPlayerLoad(): void {
-    let iframe = document.querySelector('.content-player-iframe');
-    if (iframe) {
-      iframe.classList.add('loaded');
-    }
-    setTimeout(() => {
-      this.is_player_loading = false;
-    }, 400);
+    this.is_player_loading = false;
   }
 
   ngOnInit(): void {
@@ -101,15 +94,17 @@ export class ContentPage implements OnInit, OnDestroy {
     if (this.navigation_subscription) {
       this.navigation_subscription.unsubscribe();
     }
-    this.notice_timers.forEach(timer => clearTimeout(timer));
+    for (const timer of this.notice_timers.values()) {
+      clearTimeout(timer);
+    }
     this.notice_timers.clear();
   }
 
   private HandleRoute(): void {
-    let url_parts = this.router.url.split('/');
+    const url_parts = this.router.url.split('/');
     if (url_parts[1] === 'content' && url_parts[3]) {
-      let type = url_parts[2];
-      let content_id = +url_parts[3];
+      const type = url_parts[2];
+      const content_id = +url_parts[3];
 
       if (!isNaN(content_id)) {
         this.LoadContent(content_id, type);
@@ -121,8 +116,6 @@ export class ContentPage implements OnInit, OnDestroy {
     let source = 'movies';
     if (type === 'tv-series') {
       source = 'tv-series';
-    } else if (type === 'anime') {
-      source = 'anime';
     }
     return `${source}:${id}`;
   }
@@ -130,24 +123,25 @@ export class ContentPage implements OnInit, OnDestroy {
   LoadContent(content_id: number, type_from_route: string | null): void {
     window.scrollTo(0, 0);
 
-    this.notice_timers.forEach(timer => clearTimeout(timer));
+    for (const timer of this.notice_timers.values()) {
+      clearTimeout(timer);
+    }
     this.notice_timers.clear();
     this.notices = [];
     this.pending_notice = null;
 
     this.content = null;
     this.similar_movies = [];
+    this.players = [];
+    this.selected_player_index = 0;
     this.player_url = null;
     this.safe_player_url = null;
     this.is_player_loading = true;
     this.is_loading_content = true;
 
-    let wanted_type: 'movie' | 'tv-series' | 'anime' = 'movie';
-
+    let wanted_type: 'movie' | 'tv-series' = 'movie';
     if (type_from_route === 'tv-series') {
       wanted_type = 'tv-series';
-    } else if (type_from_route === 'anime') {
-      wanted_type = 'anime';
     }
 
     this.service_get_data.GetContentById(content_id).subscribe({
@@ -161,7 +155,7 @@ export class ContentPage implements OnInit, OnDestroy {
           return;
         }
 
-        let c: ContentModel = { ...data, type: data.type || wanted_type };
+        const c: ContentModel = { ...data, type: data.type || wanted_type };
 
         if (!c.directors?.trim()) {
           c.directors = 'Неизвестно';
@@ -180,7 +174,6 @@ export class ContentPage implements OnInit, OnDestroy {
         }
 
         this.content = c;
-
         this.similar_movies = (data.similar || []).map((s: any) => ({ ...s, type: c.type }));
 
         this.LoadPlayer(content_id);
@@ -189,8 +182,8 @@ export class ContentPage implements OnInit, OnDestroy {
         this.is_later = false;
         this.is_watched = false;
 
-        let user = this.service_state.GetCurrentUserData();
-        let item_key = this.BuildKey(c.type, content_id);
+        const user = this.service_state.GetCurrentUserData();
+        const item_key = this.BuildKey(c.type, content_id);
 
         this.LoadComments(item_key);
         this.comment_text = '';
@@ -223,7 +216,7 @@ export class ContentPage implements OnInit, OnDestroy {
   }
 
   HandleImageError(event: Event): void {
-    let image = event.target as HTMLImageElement;
+    const image = event.target as HTMLImageElement;
     if (image) {
       image.style.display = 'none';
     }
@@ -231,16 +224,23 @@ export class ContentPage implements OnInit, OnDestroy {
 
   LoadPlayer(content_id: number): void {
     this.is_player_loading = true;
+    this.players = [];
+    this.selected_player_index = 0;
     this.player_url = null;
     this.safe_player_url = null;
 
     this.service_get_data.GetPlayerLink(content_id).subscribe({
       next: (response: any) => {
-        let url = response?.primary_player ||
-          (response?.players && response.players.length > 0 ? response.players[0] : null);
-        if (url) {
-          this.player_url = url;
-          this.safe_player_url = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+        const raw_players = response?.players || [];
+        this.players = raw_players.map((p: any) => ({
+          name: p.name || 'Плеер',
+          url: p.url || p,
+        }));
+
+        if (this.players.length > 0) {
+          this.selected_player_index = 0;
+          this.player_url = this.players[0].url;
+          this.safe_player_url = this.sanitizer.bypassSecurityTrustResourceUrl(this.player_url!);
         } else {
           this.player_url = null;
           this.safe_player_url = null;
@@ -249,6 +249,7 @@ export class ContentPage implements OnInit, OnDestroy {
       },
       error: (error: any) => {
         console.error('Ошибка плеера:', error);
+        this.players = [];
         this.player_url = null;
         this.safe_player_url = null;
         this.is_player_loading = false;
@@ -256,8 +257,23 @@ export class ContentPage implements OnInit, OnDestroy {
     });
   }
 
+  SwitchPlayer(index: number): void {
+    if (index < 0 || index >= this.players.length) {
+      return;
+    }
+
+    if (index === this.selected_player_index) {
+      return;
+    }
+
+    this.is_player_loading = true;
+    this.selected_player_index = index;
+    this.player_url = this.players[index].url;
+    this.safe_player_url = this.sanitizer.bypassSecurityTrustResourceUrl(this.player_url);
+  }
+
   SwitchWatchingNow(): void {
-    let user = this.service_state.GetCurrentUserData();
+    const user = this.service_state.GetCurrentUserData();
     if (!user) {
       this.ShowNotice('Смотрю сейчас', 'Войдите в аккаунт, чтобы добавить в список.');
       return;
@@ -266,7 +282,7 @@ export class ContentPage implements OnInit, OnDestroy {
       return;
     }
 
-    let item_key = this.BuildKey(this.content.type, this.content.id);
+    const item_key = this.BuildKey(this.content.type, this.content.id);
     this.service_get_data.SwitchWatchingNow(item_key).subscribe({
       next: (response: any) => {
         this.is_watching_now = response.active;
@@ -280,7 +296,7 @@ export class ContentPage implements OnInit, OnDestroy {
   }
 
   SwitchLater(): void {
-    let user = this.service_state.GetCurrentUserData();
+    const user = this.service_state.GetCurrentUserData();
     if (!user) {
       this.ShowNotice('Смотреть позже', 'Войдите в аккаунт, чтобы отложить на вечер.');
       return;
@@ -289,7 +305,7 @@ export class ContentPage implements OnInit, OnDestroy {
       return;
     }
 
-    let item_key = this.BuildKey(this.content.type, this.content.id);
+    const item_key = this.BuildKey(this.content.type, this.content.id);
     this.service_get_data.SwitchWatchLater(item_key).subscribe({
       next: (response: any) => {
         this.is_later = response.active;
@@ -305,7 +321,7 @@ export class ContentPage implements OnInit, OnDestroy {
   SwitchWatched(event: Event): void {
     event.stopPropagation();
 
-    let user = this.service_state.GetCurrentUserData();
+    const user = this.service_state.GetCurrentUserData();
     if (!user) {
       this.ShowNotice('Отметьте просмотренным', 'Войдите в аккаунт, чтобы отметить просмотренное.');
       return;
@@ -314,7 +330,7 @@ export class ContentPage implements OnInit, OnDestroy {
       return;
     }
 
-    let item_key = this.BuildKey(this.content.type, this.content.id);
+    const item_key = this.BuildKey(this.content.type, this.content.id);
     this.service_get_data.SwitchWatched(item_key).subscribe({
       next: (response: any) => {
         this.is_watched = response.active;
@@ -328,13 +344,13 @@ export class ContentPage implements OnInit, OnDestroy {
   }
 
   CloseNotice(notice_id: number): void {
-    let timer = this.notice_timers.get(notice_id);
+    const timer = this.notice_timers.get(notice_id);
     if (timer) {
       clearTimeout(timer);
       this.notice_timers.delete(notice_id);
     }
 
-    let notice = this.notices.find(n => n.id === notice_id);
+    const notice = this.notices.find(n => n.id === notice_id);
     if (!notice || notice.leaving) {
       return;
     }
@@ -346,7 +362,7 @@ export class ContentPage implements OnInit, OnDestroy {
       this.notices = this.notices.filter(n => n.id !== notice_id);
 
       if (this.pending_notice && this.notices.length < this.NOTICE_LIMIT) {
-        let pending = this.pending_notice;
+        const pending = this.pending_notice;
         this.pending_notice = null;
         this.ShowNotice(pending.title, pending.text);
       }
@@ -356,50 +372,49 @@ export class ContentPage implements OnInit, OnDestroy {
   private ShowNotice(title: string, text: string): void {
     if (this.notices.length >= this.NOTICE_LIMIT) {
       this.pending_notice = { title, text };
-      let oldest = this.notices[this.notices.length - 1];
+      const oldest = this.notices[this.notices.length - 1];
       if (!oldest.leaving) {
         this.CloseNotice(oldest.id);
       }
       return;
     }
 
-    let notice_id = ++this.notice_id_counter;
-    let notice: NoticeModel = { id: notice_id, title, text, visible: false, leaving: false };
+    const notice_id = ++this.notice_id_counter;
+    const notice: NoticeModel = { id: notice_id, title, text, visible: false, leaving: false };
 
     this.notices.unshift(notice);
 
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => { notice.visible = true; });
+      requestAnimationFrame(() => {
+        notice.visible = true;
+      });
     });
 
-    let timer = setTimeout(() => this.CloseNotice(notice_id), this.NOTICE_LIFETIME);
+    const timer = setTimeout(() => this.CloseNotice(notice_id), this.NOTICE_LIFETIME);
     this.notice_timers.set(notice_id, timer);
   }
 
   OnSelectContent(content: ContentModel): void {
-    let content_type = 'movie';
-    if (content.type === 'tv-series') {
-      content_type = 'tv-series';
-    } else if (content.type === 'anime') {
-      content_type = 'anime';
-    }
+    let content_type = content.type === 'tv-series' ? 'tv-series' : 'movie';
     this.router.navigate(['/content', content_type, content.id]);
   }
-
+  
   get PaginatedComments(): CommentModel[] {
-    let root_comments = this.comments.filter(c => !c.reply_to_id);
-    let start = (this.comment_page - 1) * this.comments_per_page;
+    const root_comments = this.comments.filter(c => !c.reply_to_id);
+    const start = (this.comment_page - 1) * this.comments_per_page;
     return root_comments.slice(start, start + this.comments_per_page);
   }
 
   get TotalCommentPages(): number {
-    let root_comments = this.comments.filter(c => !c.reply_to_id);
+    const root_comments = this.comments.filter(c => !c.reply_to_id);
     return Math.ceil(root_comments.length / this.comments_per_page);
   }
 
   getReplies(parentId: string): CommentModel[] {
     const rootId = this.findRootId(parentId);
-    return this.comments.filter(c => c.reply_to_id && this.findRootId(c.id) === rootId && c.id !== rootId).sort((a, b) => a.date - b.date);
+    return this.comments
+      .filter(c => c.reply_to_id && this.findRootId(c.id) === rootId && c.id !== rootId)
+      .sort((a, b) => a.date - b.date);
   }
 
   private findRootId(commentId: string): string {
@@ -407,11 +422,19 @@ export class ContentPage implements OnInit, OnDestroy {
     if (!current) {
       return commentId;
     }
+
+    const visited = new Set<string>();
     while (current && current.reply_to_id) {
+      if (visited.has(current.id)) break;
+      visited.add(current.id);
+
       const parent = this.comments.find(c => c.id === current!.reply_to_id);
-      if (!parent) break;
+      if (!parent) {
+        break;
+      }
       current = parent;
     }
+
     return current ? current.id : commentId;
   }
 
@@ -438,20 +461,20 @@ export class ContentPage implements OnInit, OnDestroy {
   }
 
   SendComment(): void {
-    let user = this.service_state.GetCurrentUserData();
+    const user = this.service_state.GetCurrentUserData();
     if (!user) {
       this.ShowNotice('Ошибка', 'Войдите в аккаунт, чтобы оставить комментарий.');
       return;
     }
 
-    let text = this.comment_text.trim();
+    const text = this.comment_text.trim();
     if (!text) {
       return;
     }
 
-    let content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
+    const content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
 
-    let payload = {
+    const payload = {
       text: text,
       reply_to_id: this.reply_to_comment_id,
       reply_to_author: this.reply_to_author
@@ -481,7 +504,7 @@ export class ContentPage implements OnInit, OnDestroy {
       return;
     }
 
-    let content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
+    const content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
     this.service_get_data.DeleteComment(content_key, this.delete_comment_id).subscribe({
       next: () => {
         this.comments = this.comments.filter(c => c.id !== this.delete_comment_id);
@@ -503,16 +526,15 @@ export class ContentPage implements OnInit, OnDestroy {
   }
 
   SaveEditComment(comment_id: string): void {
-    let text = this.edit_comment_text.trim();
-
+    const text = this.edit_comment_text.trim();
     if (!text) {
       return;
     }
 
-    let content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
+    const content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
     this.service_get_data.UpdateComment(content_key, comment_id, text).subscribe({
       next: (res) => {
-        let comment = this.comments.find(c => c.id === comment_id);
+        const comment = this.comments.find(c => c.id === comment_id);
         if (comment) comment.text = res.text;
         this.editing_comment_id = null;
       },
@@ -533,13 +555,13 @@ export class ContentPage implements OnInit, OnDestroy {
   }
 
   VoteComment(comment: CommentModel, type: 'like' | 'dislike'): void {
-    let user = this.service_state.GetCurrentUserData();
+    const user = this.service_state.GetCurrentUserData();
     if (!user) {
       this.ShowNotice('Ошибка', 'Войдите в аккаунт, чтобы оценить комментарии.');
       return;
     }
 
-    let content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
+    const content_key = this.BuildKey(this.content?.type, this.content?.id || 0);
 
     this.service_get_data.VoteComment(content_key, comment.id, type).subscribe({
       next: (res) => {

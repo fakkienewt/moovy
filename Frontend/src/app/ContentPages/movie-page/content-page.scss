@@ -198,6 +198,7 @@
   flex-direction: column;
   gap: 20px;
   height: 100%;
+  min-width: 0;
 }
 
 .content-title {
@@ -217,6 +218,8 @@
   border-radius: 12px;
   padding: 12px 16px;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .label {
@@ -228,6 +231,8 @@
 .value {
   font-size: 14px;
   line-height: 1.4;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .btn-action {
@@ -1332,5 +1337,343 @@
       opacity: 1;
       transform: translateY(0);
     }
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  :host {
+    margin: 15px 0;
+  }
+
+  .skeleton-card-wrapper,
+  .content-main-card {
+    padding: 24px;
+    gap: 24px;
+    grid-template-columns: 220px 1fr;
+    border-radius: 22px;
+  }
+
+  .poster-wrapper,
+  .skeleton-poster-area {
+    width: 220px;
+    border-radius: 20px;
+  }
+
+  .rating-badge {
+    top: 8px;
+    right: 8px;
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+
+  .watched-badge {
+    width: 28px;
+    height: 28px;
+    top: 8px;
+    left: 8px;
+    border-radius: 10px;
+  }
+
+  .watched-badge img {
+    width: 16px;
+    height: 16px;
+  }
+
+  .content-right-side {
+    gap: 18px;
+  }
+
+  .content-title {
+    font-size: 1.6rem;
+  }
+
+  .info-block {
+    padding: 10px 14px;
+    border-radius: 10px;
+  }
+
+  .skeleton-block {
+    height: 75px;
+    border-radius: 10px;
+  }
+
+  .label {
+    font-size: 10px;
+  }
+
+  .value {
+    font-size: 13px;
+  }
+
+  .action-buttons-row {
+    gap: 10px;
+  }
+
+  .btn-action,
+  .skeleton-btn {
+    min-height: 42px;
+    padding: 10px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+
+  .btn-action img {
+    width: 16px;
+    height: 16px;
+  }
+
+  .description-full-width {
+    padding: 15px 18px;
+    border-radius: 14px;
+    border-left-width: 3px;
+  }
+
+  .section-title {
+    font-size: 1.2rem;
+    margin-bottom: 12px;
+  }
+
+  .desc-text {
+    font-size: 13px;
+  }
+
+  .player-placeholder-block {
+    padding: 15px;
+    border-radius: 22px;
+    margin-bottom: 18px;
+  }
+
+  .player-frame-wrapper {
+    height: 400px;
+    border-radius: 14px;
+  }
+
+  .player-loader-emulator {
+    border-radius: 14px;
+  }
+
+  .content-player-iframe {
+    border-radius: 14px;
+  }
+
+  .player-emulator-play {
+    width: 36px;
+    height: 36px;
+  }
+
+  .player-loader-spinner {
+    width: 50px;
+    height: 50px;
+    border-width: 4px;
+  }
+
+  .skeleton-player-area {
+    height: 340px;
+    padding: 15px;
+    border-radius: 22px;
+    margin-bottom: 18px;
+  }
+
+  .skeleton-player-area::after {
+    inset: 15px;
+    border-radius: 14px;
+  }
+
+  .similar-section,
+  .comments-section {
+    border-radius: 22px;
+  }
+
+  .similar-section {
+    padding: 20px 22px 40px;
+    margin-bottom: 18px;
+  }
+
+  .comments-section {
+    padding: 18px 28px 28px;
+  }
+
+  .similar-title {
+    font-size: 1.3rem;
+    margin-bottom: 18px;
+  }
+
+  .basic-main-content {
+    gap: 16px;
+  }
+
+  .basic-main-poster-card {
+    padding: 8px;
+    border-radius: 18px;
+  }
+
+  .basic-main-poster {
+    margin-bottom: 16px;
+    border-radius: 12px;
+  }
+
+  .basic-main-title {
+    font-size: 13px;
+    height: 32px;
+  }
+
+  .basic-main-year {
+    font-size: 12px;
+  }
+
+  .skeleton-line.title {
+    height: 18px;
+  }
+
+  .skeleton-line.year {
+    height: 14px;
+  }
+
+  .comment-form {
+    margin-top: 24px;
+  }
+
+  .comment-input {
+    padding: 12px 16px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+
+  .btn-comment {
+    padding: 12px 24px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+
+  .btn-cancel-reply {
+    padding: 0 18px;
+    font-size: 16px;
+  }
+
+  .comments-empty {
+    padding: 50px 18px;
+  }
+
+  .comments-empty-title {
+    font-size: 16px;
+  }
+
+  .comments-empty-sub {
+    font-size: 13px;
+  }
+
+  .comments-list {
+    margin-top: 24px;
+    gap: 16px;
+  }
+
+  .comment-item {
+    padding: 14px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+
+  .comment-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .comment-author {
+    font-size: 14px;
+  }
+
+  .comment-date {
+    font-size: 11px;
+  }
+
+  .comment-text {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+
+  .comment-actions button {
+    font-size: 12px;
+  }
+
+  .vote-btn {
+    font-size: 12px;
+    padding: 3px;
+  }
+
+  .vote-btn img {
+    width: 15px;
+    height: 15px;
+  }
+
+  .replies-list {
+    margin-left: 24px;
+    padding-left: 14px;
+  }
+
+  .delete-tooltip {
+    width: 220px;
+    padding: 10px 14px;
+  }
+
+  .btn-confirm-yes,
+  .btn-confirm-no {
+    font-size: 12px;
+    padding: 5px 14px;
+  }
+
+  .comment-edit-form .comment-input {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .comment-edit-form .btn-save,
+  .comment-edit-form .btn-cancel {
+    padding: 5px 12px;
+    font-size: 11px;
+  }
+
+  .pagination {
+    margin-top: 18px;
+    padding-top: 18px;
+  }
+
+  .pagination button,
+  .pagination span {
+    padding: 7px 18px;
+    font-size: 12px;
+  }
+
+  .notice-stack {
+    top: 15px;
+    right: 15px;
+  }
+
+  .notice {
+    width: 320px;
+    padding: 16px 18px;
+    border-radius: 18px;
+  }
+
+  .notice-title {
+    font-size: 1rem;
+  }
+
+  .notice-text {
+    font-size: 12px;
+  }
+
+  .not-found-section {
+    padding: 80px 18px;
+    border-radius: 22px;
+  }
+
+  .not-found-title {
+    font-size: 1.6rem;
+  }
+
+  .btn-back-home {
+    padding: 11px 26px;
+    font-size: 14px;
   }
 }
