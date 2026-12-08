@@ -45,8 +45,13 @@
         <form class="auth-form" (ngSubmit)="OnVerify()">
             <div class="auth-field">
                 <label class="auth-label">КОД ИЗ ПИСЬМА</label>
-                <input type="text" class="auth-input" maxlength="6" placeholder="000000" [(ngModel)]="code" name="code"
-                    style="text-align:center; letter-spacing:8px; font-size:20px;">
+                <div class="code-container">
+                    @for (digit of code_array; track $index) {
+                    <input type="text" maxlength="1" inputmode="numeric" class="code-box" [value]="digit"
+                        (input)="OnInput($event, $index)" (keydown)="OnKeyDown($event, $index)"
+                        [id]="'code-input-' + $index">
+                    }
+                </div>
             </div>
             @if (error_message) { <div class="auth-error">{{ error_message }}</div> }
             <button type="submit" class="auth-btn" [disabled]="is_loading">

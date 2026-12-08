@@ -285,33 +285,6 @@
     height: 100%;
 }
 
-.skeleton-img,
-.skeleton-line {
-    background: linear-gradient(135deg, #b3e0ff, #87ceeb);
-    border-radius: 10px;
-}
-
-.skeleton-img {
-    width: 100%;
-    height: 100%;
-    border-radius: 15px;
-}
-
-.skeleton-line {
-    margin-bottom: 8px;
-}
-
-.skeleton-line.title {
-    width: 100%;
-    height: 20px;
-}
-
-.skeleton-line.year {
-    width: 140px;
-    height: 16px;
-    margin: 0 auto;
-}
-
 .shelf-empty {
     display: flex;
     flex-direction: column;
@@ -333,6 +306,37 @@
     color: #87ceeb;
     font-size: 14px;
     font-weight: 600;
+}
+
+.loading-indicator {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    gap: 16px;
+    min-height: 300px;
+}
+
+.loading-spinner {
+    width: 48px;
+    height: 48px;
+    border: 4px solid #e6f2ff;
+    border-top-color: #4682b4;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+
+.loading-text {
+    color: #4682b4;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .pagination {
@@ -874,16 +878,6 @@
         height: 20px;
     }
 
-    .skeleton-line.title {
-        height: 12px;
-        margin-bottom: 4px;
-    }
-
-    .skeleton-line.year {
-        height: 10px;
-        width: 60%;
-    }
-
     .pagination {
         gap: 8px;
         margin-top: 16px;
@@ -1031,6 +1025,21 @@
         width: 14px;
         height: 14px;
     }
+
+    .loading-indicator {
+        padding: 40px 20px;
+        min-height: 200px;
+    }
+
+    .loading-spinner {
+        width: 36px;
+        height: 36px;
+        border-width: 3px;
+    }
+
+    .loading-text {
+        font-size: 14px;
+    }
 }
 
 @media (min-width: 601px) and (max-width: 1024px) {
@@ -1132,15 +1141,6 @@
         right: 6px;
         width: 22px;
         height: 22px;
-    }
-
-    .skeleton-line.title {
-        height: 16px;
-    }
-
-    .skeleton-line.year {
-        width: 100px;
-        height: 14px;
     }
 
     .shelf-empty {
@@ -1428,16 +1428,6 @@
         height: 20px;
     }
 
-    .skeleton-line.title {
-        height: 12px;
-        margin-bottom: 4px;
-    }
-
-    .skeleton-line.year {
-        height: 10px;
-        width: 60%;
-    }
-
     .pagination {
         gap: 8px;
         margin-top: 16px;
@@ -1584,5 +1574,20 @@
     .btn-delete-svg img {
         width: 14px;
         height: 14px;
+    }
+
+    .loading-indicator {
+        padding: 40px 20px;
+        min-height: 200px;
+    }
+
+    .loading-spinner {
+        width: 36px;
+        height: 36px;
+        border-width: 3px;
+    }
+
+    .loading-text {
+        font-size: 14px;
     }
 }

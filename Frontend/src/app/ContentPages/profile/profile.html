@@ -71,18 +71,9 @@
                 }
                 }
                 } @else if (is_loading) {
-                <div class="shelf-grid">
-                    @for (item of skeleton_items; track item) {
-                    <div class="card skeleton">
-                        <div class="card-poster">
-                            <div class="skeleton-img"></div>
-                        </div>
-                        <div class="card-info">
-                            <div class="skeleton-line title"></div>
-                            <div class="skeleton-line year"></div>
-                        </div>
-                    </div>
-                    }
+                <div class="loading-indicator">
+                    <div class="loading-spinner"></div>
+                    <div class="loading-text">Загрузка...</div>
                 </div>
                 } @else if (full_list.length === 0) {
                 <div class="shelf-empty">

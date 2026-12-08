@@ -22,6 +22,8 @@ export class Authorization {
   error_message = '';
   is_loading = false;
 
+  code_array: string[] = ['', '', '', '', '', ''];
+
   constructor(
     private router: Router,
     private service_get_data: ServiceGetData,
@@ -96,5 +98,30 @@ export class Authorization {
         this.cdr.detectChanges();
       }
     });
+  }
+
+  OnInput(event: any, index: number) {
+    const input = event.target as HTMLInputElement;
+    const value = input.value.replace(/\D/g, '');
+
+    if (value) {
+      this.code_array[index] = value[value.length - 1];
+      if (index < 5) {
+        const nextInput = document.getElementById('code-input-' + (index + 1)) as HTMLInputElement;
+        if (nextInput) nextInput.focus();
+      }
+    } else {
+      this.code_array[index] = '';
+    }
+    this.code = this.code_array.join('');
+  }
+
+  OnKeyDown(event: KeyboardEvent, index: number) {
+    if (event.key === 'Backspace' && !this.code_array[index] && index > 0) {
+      const prevInput = document.getElementById('code-input-' + (index - 1)) as HTMLInputElement;
+      if (prevInput) {
+        prevInput.focus();
+      }
+    }
   }
 }
