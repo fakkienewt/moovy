@@ -104,7 +104,7 @@
                 <div class="player-frame-wrapper">
                     @if (player_url && safe_player_url) {
                     <iframe [src]="safe_player_url" allowfullscreen referrerpolicy="origin"
-                        class="content-player-iframe" (load)="OnPlayerLoad()"></iframe>
+                        class="content-player-iframe"></iframe>
                     }
                     @if (is_player_loading) {
                     <div class="player-loader-emulator">

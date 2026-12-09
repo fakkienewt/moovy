@@ -40,8 +40,21 @@ export class ContentPage implements OnInit, OnDestroy {
   private navigation_subscription!: Subscription;
   private notice_timers = new Map<number, any>();
   private notice_id_counter = 0;
+  private player_load_timer: any = null;
 
   private pending_notice: { title: string; text: string } | null = null;
+
+  private player_msg_handler = (event: MessageEvent) => {
+    let data: any = event.data;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch { return; }
+    }
+    const type = data?.event || data?.type || data?.action;
+    if (type === 'ready' || type === 'play' || type === 'loadedmetadata') {
+      this.is_player_loading = false;
+      this.ClearPlayerTimer();
+    }
+  };
 
   comments: CommentModel[] = [];
   comment_text = '';
@@ -76,16 +89,14 @@ export class ContentPage implements OnInit, OnDestroy {
     return 'Фильм не найден';
   }
 
-  OnPlayerLoad(): void {
-    this.is_player_loading = false;
-  }
-
   ngOnInit(): void {
     this.navigation_subscription = this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => {
       this.HandleRoute();
     });
+
+    window.addEventListener('message', this.player_msg_handler);
 
     this.HandleRoute();
   }
@@ -98,6 +109,8 @@ export class ContentPage implements OnInit, OnDestroy {
       clearTimeout(timer);
     }
     this.notice_timers.clear();
+    this.ClearPlayerTimer();
+    window.removeEventListener('message', this.player_msg_handler);
   }
 
   private HandleRoute(): void {
@@ -129,6 +142,8 @@ export class ContentPage implements OnInit, OnDestroy {
     this.notice_timers.clear();
     this.notices = [];
     this.pending_notice = null;
+
+    this.ClearPlayerTimer();
 
     this.content = null;
     this.similar_movies = [];
@@ -222,6 +237,21 @@ export class ContentPage implements OnInit, OnDestroy {
     }
   }
 
+  private ClearPlayerTimer(): void {
+    if (this.player_load_timer) {
+      clearTimeout(this.player_load_timer);
+      this.player_load_timer = null;
+    }
+  }
+
+  private StartPlayerLoadTimer(): void {
+    this.ClearPlayerTimer();
+    this.player_load_timer = setTimeout(() => {
+      this.is_player_loading = false;
+      this.player_load_timer = null;
+    }, 4000);
+  }
+
   LoadPlayer(content_id: number): void {
     this.is_player_loading = true;
     this.players = [];
@@ -241,6 +271,7 @@ export class ContentPage implements OnInit, OnDestroy {
           this.selected_player_index = 0;
           this.player_url = this.players[0].url;
           this.safe_player_url = this.sanitizer.bypassSecurityTrustResourceUrl(this.player_url!);
+          this.StartPlayerLoadTimer();
         } else {
           this.player_url = null;
           this.safe_player_url = null;
@@ -270,6 +301,7 @@ export class ContentPage implements OnInit, OnDestroy {
     this.selected_player_index = index;
     this.player_url = this.players[index].url;
     this.safe_player_url = this.sanitizer.bypassSecurityTrustResourceUrl(this.player_url);
+    this.StartPlayerLoadTimer();
   }
 
   SwitchWatchingNow(): void {
@@ -398,7 +430,7 @@ export class ContentPage implements OnInit, OnDestroy {
     let content_type = content.type === 'tv-series' ? 'tv-series' : 'movie';
     this.router.navigate(['/content', content_type, content.id]);
   }
-  
+
   get PaginatedComments(): CommentModel[] {
     const root_comments = this.comments.filter(c => !c.reply_to_id);
     const start = (this.comment_page - 1) * this.comments_per_page;
